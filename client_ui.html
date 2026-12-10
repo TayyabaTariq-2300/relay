@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDC Chat</title>
+<style>
+  /* "Relay" look: paper + ink, hard edges, offset shadows, serif titles, mono details */
+  :root {
+    --bg:#efe8da; --panel:#fbf7ef; --panel2:#f3ecdf; --line:#d8cdb8; --ink:#1c1a16; --text:#1c1a16; --muted:#736b5c;
+    --brand:#e4572e; --brand2:#f0a43a; --ok:#2f8f5b; --warn:#c9811b; --bad:#c8352b;
+    --them:#fbf7ef; --mine:#1c1a16; --minetext:#f6efe1; --hard:#1c1a16; --mineshadow:#e4572e;
+    --chatbg:#f4eee2; --rule:rgba(28,26,22,.055); --shadow:3px 3px 0 var(--hard);
+    --seg:rgba(246,239,225,.28); --segon:#f6efe1; --segread:#f0a43a;
+    --S1:#e4572e; --S2:#2f6fd6; --S3:#2a9d8f;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --mono:"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",monospace;
+  }
+  [data-theme=dark] {
+    --bg:#13120f; --panel:#1c1a16; --panel2:#24221c; --line:#3a362d; --ink:#f1e9d8; --text:#f1e9d8; --muted:#a39a87;
+    --them:#211f1a; --mine:#f1e9d8; --minetext:#1c1a16; --hard:#000; --mineshadow:#e4572e;
+    --chatbg:#171612; --rule:rgba(241,233,216,.04); --shadow:3px 3px 0 #000;
+    --seg:rgba(28,26,22,.25); --segon:#1c1a16; --segread:#e4572e;
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; }
+  input { font:inherit; color:var(--text); }
+  .hidden { display:none !important; }
+  svg { display:block; }
+  ::selection { background:var(--brand2); color:#1c1a16; }
+  ::-webkit-scrollbar { width:10px; } ::-webkit-scrollbar-thumb { background:var(--line); border:3px solid transparent; background-clip:content-box; }
+
+  /* ---------- buttons ---------- */
+  .btn { padding:9px 16px; border-radius:3px; font-weight:700; background:var(--panel); border:1.5px solid var(--ink); box-shadow:var(--shadow); transition:transform .08s, box-shadow .08s; }
+  .btn:hover { transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--hard); }
+  .btn:active { transform:translate(2px,2px); box-shadow:1px 1px 0 var(--hard); }
+  .btn.primary { background:var(--brand); color:#fff; border-color:var(--hard); }
+  [data-theme=dark] .btn { border-color:#000; }
+  .icon-btn { width:36px; height:36px; border-radius:3px; display:grid; place-items:center; color:var(--muted); transition:.12s; flex:none; border:1.5px solid transparent; }
+  .icon-btn:hover { color:var(--text); border-color:var(--ink); background:var(--panel); }
+
+  /* ---------- login ---------- */
+  #login { height:100%; display:grid; grid-template-columns:1.1fr 1fr; }
+  .brand { background:#1c1a16; color:#f6efe1; padding:52px 56px; display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; }
+  .brand::before { content:""; position:absolute; right:-120px; top:-120px; width:380px; height:380px; border-radius:50%; background:var(--brand); opacity:.9; }
+  .brand::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(0deg,rgba(246,239,225,.04) 0 1px,transparent 1px 28px); pointer-events:none; }
+  .brand > * { position:relative; z-index:1; }
+  .logo { display:flex; align-items:baseline; gap:10px; font:700 30px/1 var(--serif); letter-spacing:-.02em; }
+  .logo .mark { width:12px; height:12px; background:var(--brand2); display:inline-block; }
+  .logo small { font:500 11px var(--mono); letter-spacing:.14em; text-transform:uppercase; opacity:.6; }
+  .brand h2 { font:600 44px/1.05 var(--serif); margin:0 0 16px; letter-spacing:-.02em; }
+  .brand h2 em { color:var(--brand2); font-style:italic; }
+  .brand p { margin:0; opacity:.75; max-width:430px; }
+  .cluster { margin:30px 0 8px; }
+  .cluster .node circle.ring { fill:none; stroke:rgba(246,239,225,.45); stroke-width:1.5; }
+  .cluster .node.me circle.ring { stroke:#f0a43a; stroke-width:3; }
+  .cluster .node.me circle.core { fill:#f0a43a; }
+  .cluster .node.me text { fill:#1c1a16; }
+  .cluster .glow { animation:pulse 1.8s infinite; transform-origin:center; transform-box:fill-box; }
+  @keyframes pulse { 0% { opacity:.7; transform:scale(1); } 100% { opacity:0; transform:scale(1.7); } }
+  .feat { display:flex; gap:8px; flex-wrap:wrap; font:600 11px var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .feat span { border:1px solid rgba(246,239,225,.35); padding:4px 9px; border-radius:2px; }
+  .formside { display:grid; place-items:center; padding:30px; background:var(--bg); background-image:repeating-linear-gradient(0deg,var(--rule) 0 1px,transparent 1px 28px); }
+  .card { width:100%; max-width:390px; display:grid; gap:14px; background:var(--panel); border:1.5px solid var(--ink); box-shadow:6px 6px 0 var(--hard); padding:30px; border-radius:4px; }
+  .card h1 { margin:0; font:600 32px/1.1 var(--serif); letter-spacing:-.02em; }
+  .card .sub { color:var(--muted); margin-top:-8px; }
+  .field { display:grid; gap:6px; } .field label { font:700 10.5px var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+  .field input { padding:11px 2px; border:0; border-bottom:1.5px solid var(--ink); background:transparent; outline:none; font-size:15px; border-radius:0; transition:.15s; }
+  .field input:focus { border-bottom-color:var(--brand); box-shadow:0 2px 0 var(--brand); }
+  .card .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:6px; }
+  .connpill { display:flex; align-items:center; gap:8px; font:12px var(--mono); color:var(--muted); background:var(--panel2); border:1px dashed var(--line); padding:8px 10px; }
+  #loginMsg { min-height:20px; font-size:13px; font-weight:600; }
+  .dot { width:8px; height:8px; background:var(--bad); flex:none; }
+  .dot.on { background:var(--ok); } .dot.wait { background:var(--warn); animation:blinkd 1s infinite; }
+  @keyframes blinkd { 50% { opacity:.3; } }
+
+  /* ---------- app layout ---------- */
+  #app { height:100%; display:grid; grid-template-columns:340px 1fr; }
+  aside { background:var(--panel); border-right:1.5px solid var(--ink); display:flex; flex-direction:column; min-height:0; }
+  .mebar { display:flex; align-items:center; gap:12px; padding:18px 16px 14px; border-bottom:1.5px solid var(--ink); }
+  .mebar .who { font:600 19px/1.1 var(--serif); } .mebar .where { font:11.5px var(--mono); color:var(--muted); display:flex; gap:6px; align-items:center; margin-top:3px; }
+  .mebar .acts { margin-left:auto; display:flex; gap:2px; }
+  .search { margin:14px 16px 10px; position:relative; }
+  .search input { width:100%; padding:9px 10px 9px 34px; border:1.5px solid var(--line); background:var(--bg); outline:none; border-radius:3px; }
+  .search input:focus { border-color:var(--ink); }
+  .search svg { position:absolute; left:10px; top:11px; color:var(--muted); }
+  .tabs { display:flex; margin:0 16px 8px; border-bottom:1.5px solid var(--line); }
+  .tabs button { flex:1; padding:8px 4px; font:700 11px var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); display:flex; gap:6px; justify-content:center; align-items:center; border-bottom:3px solid transparent; margin-bottom:-1.5px; }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--brand); }
+  .tabs .cnt { background:var(--brand); color:#fff; font-size:10px; padding:0 5px; letter-spacing:0; }
+  .list { overflow-y:auto; flex:1; padding:4px 0 12px; }
+  .item { display:flex; align-items:center; gap:12px; padding:11px 16px; cursor:pointer; border-left:4px solid transparent; transition:background .12s; }
+  .item:hover { background:var(--panel2); } .item.sel { background:var(--panel2); border-left-color:var(--brand); }
+  .item .t { flex:1; min-width:0; }
+  .item .top { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .item .n { font:600 16px var(--serif); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .time { font:11px var(--mono); color:var(--muted); flex:none; }
+  .item .bottom { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .item .s { font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .unread { background:var(--brand); color:#fff; font:700 10.5px var(--mono); padding:1px 6px; flex:none; border-radius:2px; }
+  .newgroup { margin:8px 16px 8px; width:calc(100% - 32px); padding:9px; border:1.5px dashed var(--muted); color:var(--muted); font:700 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; }
+  .newgroup:hover { border-color:var(--brand); border-style:solid; color:var(--brand); }
+  .emptylist { padding:24px; text-align:center; color:var(--muted); font-size:13px; }
+
+  .av { width:42px; height:42px; border-radius:4px; display:grid; place-items:center; font:700 18px var(--serif); color:#fff; flex:none; position:relative; border:1.5px solid var(--ink); }
+  .av.sm { width:36px; height:36px; font-size:15px; }
+  .av.grp { border-radius:50%; font-family:var(--mono); }
+  .av .st { position:absolute; right:-4px; bottom:-4px; width:11px; height:11px; border:2px solid var(--panel); background:#a39a87; }
+  .av .st.on { background:var(--ok); }
+  .srv { font:700 10px var(--mono); padding:1px 6px; color:#fff; background:var(--c); border-radius:2px; letter-spacing:.04em; }
+  .typing { color:var(--brand); font-weight:600; font-style:italic; }
+
+  main { display:flex; flex-direction:column; min-height:0; background:var(--chatbg); background-image:repeating-linear-gradient(0deg,var(--rule) 0 1px,transparent 1px 28px); }
+  .chathead { display:flex; align-items:center; gap:14px; padding:12px 24px; background:var(--panel); border-bottom:1.5px solid var(--ink); min-height:70px; }
+  .chathead .t { flex:1; min-width:0; } .chathead .n { font:600 22px/1.1 var(--serif); letter-spacing:-.01em; } .chathead .s { font-size:12.5px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-top:2px; }
+  #banner { padding:9px 24px; font:600 12.5px var(--mono); display:flex; gap:10px; align-items:center; border-bottom:1.5px solid var(--ink); }
+  #banner.reconnecting, #banner.offline { background:repeating-linear-gradient(-45deg,#f0a43a 0 12px,#f4b65a 12px 24px); color:#1c1a16; }
+  #banner.reconnected { background:#2f8f5b; color:#fff; }
+  .spin { width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  #msgs { flex:1; overflow-y:auto; padding:20px 8% 10px; }
+  .welcome { height:100%; display:grid; place-items:center; text-align:center; color:var(--muted); }
+  .welcome .big { width:86px; height:86px; margin:0 auto 18px; display:grid; place-items:center; color:#fff; background:var(--brand); border:1.5px solid var(--ink); box-shadow:6px 6px 0 var(--hard); transform:rotate(-4deg); }
+  .welcome h3 { color:var(--text); margin:0 0 6px; font:600 30px var(--serif); }
+  .day { display:flex; align-items:center; gap:12px; margin:18px 0 12px; font:700 10.5px var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .day::before, .day::after { content:""; flex:1; border-top:1.5px dashed var(--line); }
+  .row { display:flex; margin-top:12px; align-items:flex-end; }
+  .row.anim .bubble { animation:drop .22s cubic-bezier(.2,.9,.3,1.3); }
+  .row.cont { margin-top:4px; } .row.me { justify-content:flex-end; }
+  @keyframes drop { from { opacity:0; transform:translate(-4px,-6px) rotate(-1deg); } to { opacity:1; transform:none; } }
+  @keyframes pop { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .bubble { max-width:min(560px,70%); padding:9px 13px 7px; border-radius:3px; background:var(--them); border:1.5px solid var(--ink); box-shadow:var(--shadow); word-wrap:break-word; position:relative; }
+  [data-theme=dark] .bubble { border-color:#3f3a30; }
+  .row.me .bubble { background:var(--mine); color:var(--minetext); border-color:var(--mine); box-shadow:3px 3px 0 var(--mineshadow); }
+  .row:not(.me):not(.cont) .bubble { border-top-left-radius:0; } .row.me:not(.cont) .bubble { border-top-right-radius:0; }
+  .bubble .from { font:700 10.5px var(--mono); letter-spacing:.1em; text-transform:uppercase; margin-bottom:3px; }
+  .bubble .meta { display:flex; gap:7px; justify-content:flex-end; align-items:center; font:10.5px var(--mono); opacity:.7; margin-top:3px; margin-left:18px; float:right; position:relative; top:5px; }
+  .bubble .txt { white-space:pre-wrap; font-size:14.5px; }
+  .bubble::after { content:""; display:block; clear:both; }
+  .row.me .meta { opacity:.85; }
+  /* delivery meter: 3 segments = saved, delivered, read */
+  .tick { display:inline-flex; gap:2px; }
+  .tick i { width:7px; height:7px; background:var(--seg); display:block; }
+  .tick.s1 i:nth-child(-n+1), .tick.s2 i:nth-child(-n+2) { background:var(--segon); }
+  .tick.s3 i { background:var(--segread); }
+  .late { font-style:italic; }
+  .filecard { display:flex; gap:10px; align-items:center; padding:8px 10px; border:1.5px dashed currentColor; min-width:230px; border-radius:2px; }
+  .filecard .ic { width:36px; height:36px; display:grid; place-items:center; background:var(--brand); color:#fff; flex:none; }
+  .filecard .fn { font-weight:700; word-break:break-all; } .filecard .fs { font:11px var(--mono); opacity:.75; }
+  .filecard a { color:inherit; margin-left:auto; }
+  .sys { text-align:center; margin:12px 0; } .sys span { font:11.5px var(--mono); color:var(--muted); border:1px dashed var(--muted); padding:3px 10px; background:var(--panel); }
+  .typingb { display:inline-flex; gap:4px; padding:12px 14px; }
+  .typingb i { width:7px; height:7px; background:var(--muted); animation:blink 1.2s infinite; }
+  .typingb i:nth-child(2) { animation-delay:.2s; } .typingb i:nth-child(3) { animation-delay:.4s; }
+  @keyframes blink { 0%,60%,100% { opacity:.3; transform:none; } 30% { opacity:1; transform:translateY(-3px); } }
+  .typingwho { font:11px var(--mono); color:var(--muted); align-self:flex-end; margin:0 0 4px 10px; }
+
+  .composer { padding:12px 24px 18px; position:relative; }
+  .compbox { display:flex; align-items:center; gap:6px; background:var(--panel); border:1.5px solid var(--ink); padding:6px; box-shadow:4px 4px 0 var(--hard); border-radius:3px; }
+  .compbox input[type=text] { flex:1; border:0; outline:none; background:none; padding:9px 6px; font-size:15px; }
+  .send { height:40px; padding:0 14px; display:flex; gap:8px; align-items:center; color:#fff; background:var(--brand); font:700 11px var(--mono); letter-spacing:.12em; border:1.5px solid var(--hard); transition:.1s; flex:none; border-radius:2px; }
+  .send:hover:not(:disabled) { filter:brightness(1.08); }
+  .send:disabled { opacity:.35; cursor:default; }
+  #emojis { position:absolute; bottom:80px; left:24px; background:var(--panel); border:1.5px solid var(--ink); padding:8px; box-shadow:5px 5px 0 var(--hard); display:grid; grid-template-columns:repeat(8,34px); gap:2px; }
+  #emojis button { font-size:20px; height:34px; } #emojis button:hover { background:var(--panel2); }
+
+  /* ---------- modal + toast ---------- */
+  #modal { position:fixed; inset:0; background:rgba(28,26,22,.45); display:grid; place-items:center; z-index:10; }
+  .mbox { width:390px; background:var(--panel); border:1.5px solid var(--ink); padding:24px; display:grid; gap:14px; box-shadow:8px 8px 0 var(--hard); animation:pop .15s; border-radius:3px; }
+  .mbox h3 { margin:0; font:600 24px var(--serif); } .mbox p { margin:0; color:var(--muted); } .mbox .acts { display:flex; justify-content:flex-end; gap:10px; }
+  #toasts { position:fixed; top:16px; right:16px; display:grid; gap:10px; z-index:20; }
+  .toast { padding:10px 14px; font-size:13px; font-weight:600; background:var(--panel); border:1.5px solid var(--ink); box-shadow:4px 4px 0 var(--bad); animation:pop .2s; max-width:340px; }
+  .toast.info { box-shadow:4px 4px 0 var(--brand2); } .toast.ok { box-shadow:4px 4px 0 var(--ok); }
+
+  @media (max-width:860px) { #login { grid-template-columns:1fr; } .brand { display:none; } #app { grid-template-columns:280px 1fr; } }
+</style></head>
+<body>
+
+<!-- ======================= LOGIN ======================= -->
+<div id="login">
+  <section class="brand">
+    <div class="logo">relay<span class="mark"></span></div>
+    <div>
+      <h2>Messages that <em>survive</em><br>a server going down.</h2>
+      <p>Three servers share every message. If one fails, you are moved to another one in under a second, and nothing is lost.</p>
+      <svg class="cluster" id="clusterSvg" width="340" height="170" viewBox="0 0 340 170"></svg>
+      <div class="feat"><span>Replicated</span><span>Load balanced</span><span>Auto failover</span><span>RMI heartbeats</span></div>
+    </div>
+    <div style="font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;opacity:.55">Parallel &amp; Distributed Computing &middot; Project 4</div>
+  </section>
+  <section class="formside">
+    <div class="card">
+      <h1>Sign in to the relay</h1>
+      <div class="sub">Log in or create an account</div>
+      <div class="connpill"><span class="dot" id="lDot"></span><span id="lConn">Connecting to the cluster...</span></div>
+      <div class="field"><label>Username</label><input id="user" placeholder="e.g. ali" autocomplete="off"></div>
+      <div class="field"><label>Password</label><input id="pass" type="password" placeholder="At least 3 characters"></div>
+      <div class="row2"><button class="btn primary" onclick="auth('login')">Log in</button><button class="btn" onclick="auth('register')">Register</button></div>
+      <div id="loginMsg"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= APP ======================= -->
+<div id="app" class="hidden">
+  <aside>
+    <div class="mebar">
+      <div class="av sm" id="meAv"></div>
+      <div><div class="who" id="meName"></div><div class="where"><span class="dot on" id="dot"></span><span id="whereTxt"></span></div></div>
+      <div class="acts">
+        <button class="icon-btn" title="Light / dark theme" onclick="toggleTheme()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+        <button class="icon-btn" title="Log out" onclick="logout()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+      </div>
+    </div>
+    <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="search" placeholder="Search" oninput="renderLists()"></div>
+    <div class="tabs"><button id="tabChats" class="on" onclick="setTab('chats')">Chats <span class="cnt hidden" id="cntChats"></span></button><button id="tabGroups" onclick="setTab('groups')">Groups <span class="cnt hidden" id="cntGroups"></span></button></div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main>
+    <div class="chathead hidden" id="chathead">
+      <div class="av" id="headAv"></div>
+      <div class="t"><div class="n" id="headName"></div><div class="s" id="headSub"></div></div>
+      <button id="joinBtn" class="btn primary hidden" onclick="groupOp('join_group')">Join group</button>
+      <button id="leaveBtn" class="btn hidden" onclick="groupOp('leave_group')">Leave</button>
+    </div>
+    <div id="banner" class="hidden"></div>
+    <div id="msgs"></div>
+    <div class="composer hidden" id="composer">
+      <div id="emojis" class="hidden"></div>
+      <div class="compbox">
+        <button class="icon-btn" title="Emoji" onclick="toggleEmoji(event)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></button>
+        <button class="icon-btn" title="Send a file (max 2 MB)" onclick="$('file').click()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+        <input type="file" id="file" class="hidden" onchange="sendFile(this)">
+        <input type="text" id="text" placeholder="Write something..." autocomplete="off" onkeydown="if(event.key==='Enter')sendText()" oninput="iAmTyping(); $('sendBtn').disabled = !this.value.trim()">
+        <button class="send" id="sendBtn" disabled onclick="sendText()" title="Send (Enter)">SEND <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="modal" class="hidden"></div>
+<div id="toasts"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const GRADS = ["#e4572e","#2f6fd6","#2a9d8f","#c9811b","#8e4fb8","#c8352b","#3f7d3a","#b5487a"].map(c => [c, c]);   // flat "ink" colors
+const gradOf = n => { const g = GRADS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % GRADS.length]; return `linear-gradient(135deg,${g[0]},${g[1]})`; };
+const colorOf = n => GRADS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % GRADS.length][1];
+const RANK = {undefined:0, null:0, sent:1, delivered:2, read:3};
+const ICON_FILE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+const ICON_DL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const EMOJIS = "😀 😂 😊 😍 😎 🤔 😅 😢 😮 😡 👍 👎 👏 🙏 💪 🔥 🎉 ❤️ 💯 ✅ ❌ ⭐ 🚀 👋 😴 🤝 📌 📎 💻 📚 ☕ 🍕".split(" ");
+
+let me = null, node = null, users = [], groups = [], target = null, tab = "chats";
+let convs = {}, unread = {}, loaded = new Set(), byId = {}, early = {}, readSent = new Set();
+let typing = {}, lastTypingSent = 0, shown = new Set(), viewed = new Set();   // only NEW messages get the pop-in animation
+
+// ---------------- theme ----------------
+document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+function toggleTheme() {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t; localStorage.setItem("theme", t);
+}
+
+// ---------------- helpers ----------------
+function post(obj) { return fetch("/send", {method:"POST", body:JSON.stringify(obj)}); }
+function toast(text, kind) {
+  const t = document.createElement("div"); t.className = "toast " + (kind || ""); t.textContent = text;
+  $("toasts").appendChild(t); setTimeout(() => t.remove(), 4000);
+}
+function modal(title, html, okText, onOk) {
+  const m = $("modal");
+  m.innerHTML = `<div class="mbox"><h3>${esc(title)}</h3>${html}<div class="acts"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="mOk">${esc(okText)}</button></div></div>`;
+  m.classList.remove("hidden");
+  $("mOk").onclick = () => { if (onOk() !== false) closeModal(); };
+  const inp = m.querySelector("input"); if (inp) { inp.focus(); inp.onkeydown = e => { if (e.key === "Enter") $("mOk").click(); }; }
+}
+function closeModal() { $("modal").classList.add("hidden"); }
+$("modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
+const keyOf = m => m.group !== undefined ? "g:" + m.group : "u:" + (m.from === me ? m.to : m.from);
+const srvTag = n => n ? `<span class="srv" style="background:var(--${n}, #736b5c)">${n}</span>` : "";
+const hhmm = t => t ? t.slice(11, 16) : "";
+function today() { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+function yesterday() { const d = new Date(Date.now() - 864e5), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+function dayLabel(day) { return day === today() ? "Today" : day === yesterday() ? "Yesterday" : new Date(day + "T00:00").toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long"}); }
+function lastSeen(u) {
+  if (!u.last_seen) return "offline";
+  const d = u.last_seen.slice(0, 10);
+  return "last seen " + (d === today() ? "today at " : d === yesterday() ? "yesterday at " : d + " ") + hhmm(u.last_seen);
+}
+function avatar(name, opts = {}) {
+  const grp = opts.group, size = opts.sm ? " sm" : "";
+  const st = opts.online === undefined ? "" : `<span class="st ${opts.online ? "on" : ""}"></span>`;
+  return `<div class="av${size}${grp ? " grp" : ""}" style="background:${gradOf(name)}">${grp ? "#" : esc(name[0].toUpperCase())}${st}</div>`;
+}
+
+// ---------------- login side: cluster picture ----------------
+let clusterNodes = ["S1", "S2", "S3"];
+function drawCluster() {
+  if (node && !clusterNodes.includes(node)) clusterNodes.push(node);
+  const N = clusterNodes.length, svg = $("clusterSvg");
+  const pos = N === 3 ? [[60, 125], [170, 40], [280, 125]]
+    : clusterNodes.map((_, i) => [170 + 115 * Math.cos(Math.PI * (2 * i / N - 0.5)), 85 + 62 * Math.sin(Math.PI * (2 * i / N - 0.5))]);
+  let h = "";
+  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++)
+    h += `<line x1="${pos[i][0]}" y1="${pos[i][1]}" x2="${pos[j][0]}" y2="${pos[j][1]}" stroke="rgba(246,239,225,.35)" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+  clusterNodes.forEach((n, i) => {
+    const [x, y] = pos[i], mine = n === node;
+    h += `<g class="node ${mine ? "me" : ""}">${mine ? `<circle class="glow" cx="${x}" cy="${y}" r="26" fill="rgba(240,164,58,.45)"/>` : ""}
+      <circle class="core" cx="${x}" cy="${y}" r="26" fill="#1c1a16"/><circle class="ring" cx="${x}" cy="${y}" r="26"/>
+      <text x="${x}" y="${y + 5}" text-anchor="middle" font-weight="700" font-size="14" font-family="Consolas,monospace" fill="#f6efe1">${n}</text>
+      ${mine ? `<text x="${x}" y="${y + 46}" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#f0a43a">YOU ARE HERE</text>` : ""}</g>`;
+  });
+  svg.innerHTML = h;
+}
+drawCluster();
+
+function auth(kind) {
+  const u = $("user").value.trim(), p = $("pass").value;
+  if (!u || !p) { $("loginMsg").innerHTML = '<span style="color:var(--bad)">Enter a username and a password.</span>'; return; }
+  post({type: kind, username: u, password: p});
+}
+$("pass").addEventListener("keydown", e => { if (e.key === "Enter") auth("login"); });
+
+// ---------------- events from client.py ----------------
+const es = new EventSource("/events");
+es.onmessage = e => handle(JSON.parse(e.data));
+
+function handle(ev) {
+  switch (ev.type) {
+    case "conn": return onConn(ev);
+    case "ok": $("loginMsg").innerHTML = `<span style="color:var(--ok)">${esc(ev.msg)}</span>`; return;
+    case "error":
+      if (!me) $("loginMsg").innerHTML = `<span style="color:var(--bad)">${esc(ev.msg)}</span>`; else toast(ev.msg);
+      if (ev.kicked) setBanner("offline", ev.msg);
+      return;
+    case "info": toast(ev.msg, "info"); return;
+    case "logged_out": location.reload(); return;
+    case "login_ok":
+      me = ev.username; node = ev.node;
+      $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+      $("meName").textContent = me; $("meAv").outerHTML = avatar(me, {sm: true}).replace('class="av', 'id="meAv" class="av');
+      $("whereTxt").innerHTML = "connected to " + srvTag(node);
+      document.title = "relay · " + me;
+      renderLists(); renderMsgs();
+      const deep = decodeURIComponent(location.hash.slice(1));   // e.g. #u:sara opens that chat
+      if (/^[ug]:/.test(deep)) openChat([deep[0], deep.slice(2)]);
+      return;
+    case "users": users = ev.users; renderLists(); if (target) renderHead(); return;
+    case "groups": groups = ev.groups; renderLists(); if (target && target[0] === "g") openChat(target, true); return;
+    case "pm": case "group_msg": case "file": return addMsg(ev, true);
+    case "status": return setTick(ev.id, ev.status);
+    case "typing": return onTyping(ev);
+    case "history": ev.items.forEach(m => addMsg(m, false)); renderLists(); if (target) renderMsgs(); return;
+  }
+}
+
+function onConn(ev) {
+  node = ev.node;
+  const on = ev.state === "connected" || ev.state === "reconnected";
+  $("lDot").className = "dot " + (on ? "on" : "wait"); $("lConn").textContent = ev.text;
+  $("dot").className = "dot " + (on ? "on" : "wait");
+  if (me) $("whereTxt").innerHTML = on ? "connected to " + srvTag(node) : "reconnecting...";
+  drawCluster();
+  if (ev.state === "reconnecting" || ev.state === "offline") setBanner(ev.state, ev.text, true);
+  else if (ev.state === "reconnected") { setBanner("reconnected", ev.text); setTimeout(() => $("banner").classList.add("hidden"), 6000); }
+}
+function setBanner(cls, text, spinning) {
+  const b = $("banner"); b.className = cls;
+  b.innerHTML = (spinning ? '<span class="spin"></span>' : "") + esc(text);
+}
+
+// ---------------- messages + ticks ----------------
+function addMsg(m, live) {
+  const k = keyOf(m), conv = convs[k] || (convs[k] = {});
+  if (conv[m.id]) { if (m.status) setTick(m.id, m.status); return; }
+  conv[m.id] = m; byId[m.id] = m;
+  if (early[m.id]) { merge(m, early[m.id]); delete early[m.id]; }
+  if (live && typing[k] && typing[k][m.from]) delete typing[k][m.from];
+  if (target && k === target.join(":")) { if (live) { renderMsgs(); renderLists(); } }
+  else if (live) { if (m.from !== me && m.from !== "SYSTEM") unread[k] = (unread[k] || 0) + 1; renderLists(); }
+}
+function merge(m, s) { if (RANK[s] > RANK[m.status]) m.status = s; }
+function setTick(id, s) {
+  const m = byId[id]; if (!m) { early[id] = s; return; }
+  merge(m, s); if (target && keyOf(m) === target.join(":")) renderMsgs();
+}
+function lastMsg(k) { const c = convs[k]; if (!c) return null; let best = null; for (const id in c) if (!best || c[id].id > best.id) best = c[id]; return best; }
+function preview(m) {
+  if (!m) return "";
+  if (m.from === "SYSTEM") return m.text;
+  const who = m.from === me ? "You: " : (m.group !== undefined ? m.from + ": " : "");
+  return who + (m.type === "file" ? "📎 " + m.filename : m.text);
+}
+
+// ---------------- typing ----------------
+function iAmTyping() {
+  if (!target || Date.now() - lastTypingSent < 2000) return;
+  if (target[0] === "g" && !(groups.find(g => g.name === target[1]) || {}).joined) return;
+  lastTypingSent = Date.now();
+  post(target[0] === "u" ? {type:"typing", to: target[1]} : {type:"typing", group: target[1]});
+}
+function onTyping(ev) {
+  const k = ev.group !== undefined ? "g:" + ev.group : "u:" + ev.from;
+  (typing[k] || (typing[k] = {}))[ev.from] = Date.now() + 3500;
+  renderLists(); if (target && target.join(":") === k) { renderHead(); renderTyping(); }
+}
+function typers(k) { return Object.entries(typing[k] || {}).filter(([, t]) => t > Date.now()).map(([w]) => w); }
+function typingText(k) {
+  const who = typers(k); if (!who.length) return "";
+  return k[0] === "u" ? "typing..." : who.join(", ") + (who.length > 1 ? " are" : " is") + " typing...";
+}
+setInterval(() => {
+  let changed = false;
+  for (const k in typing) for (const w in typing[k]) if (typing[k][w] <= Date.now()) { delete typing[k][w]; changed = true; }
+  if (changed && me) { renderLists(); if (target) { renderHead(); renderTyping(); } }
+}, 800);
+
+// ---------------- sidebar ----------------
+function setTab(t) { tab = t; $("tabChats").classList.toggle("on", t === "chats"); $("tabGroups").classList.toggle("on", t === "groups"); renderLists(); }
+function renderLists() {
+  if (!me) return;
+  const q = $("search").value.trim().toLowerCase(), sel = target ? target.join(":") : "";
+  const uc = users.filter(u => u.name !== me).reduce((a, u) => a + (unread["u:" + u.name] || 0), 0);
+  const gc = groups.reduce((a, g) => a + (unread["g:" + g.name] || 0), 0);
+  $("cntChats").textContent = uc; $("cntChats").classList.toggle("hidden", !uc);
+  $("cntGroups").textContent = gc; $("cntGroups").classList.toggle("hidden", !gc);
+  let html = "";
+  if (tab === "chats") {
+    const list = users.filter(u => u.name !== me && u.name.toLowerCase().includes(q)).map(u => ({u, k: "u:" + u.name, last: lastMsg("u:" + u.name)}))
+      .sort((a, b) => ((b.last ? b.last.id : 0) - (a.last ? a.last.id : 0)) || (b.u.online - a.u.online) || a.u.name.localeCompare(b.u.name));
+    html = list.map(({u, k, last}) => {
+      const n = unread[k], tt = typingText(k);
+      const sub = tt ? `<span class="typing">${tt}</span>` : last ? esc(preview(last)) : u.online ? "online on " + srvTag(u.node) : esc(lastSeen(u));
+      return `<div class="item ${sel === k ? "sel" : ""}" onclick='openChat(["u", ${JSON.stringify(u.name)}])'>
+        ${avatar(u.name, {online: u.online})}
+        <div class="t"><div class="top"><span class="n">${esc(u.name)}</span><span class="time">${last ? hhmm(last.time) : ""}</span></div>
+        <div class="bottom"><span class="s">${sub}</span>${n ? `<span class="unread">${n}</span>` : ""}</div></div></div>`;
+    }).join("") || `<div class="emptylist">${q ? "No match" : "No other users yet.<br>Open another client and register a second user."}</div>`;
+  } else {
+    const list = groups.filter(g => g.name.toLowerCase().includes(q)).map(g => ({g, k: "g:" + g.name, last: lastMsg("g:" + g.name)}))
+      .sort((a, b) => ((b.last ? b.last.id : 0) - (a.last ? a.last.id : 0)) || (b.g.joined - a.g.joined) || a.g.name.localeCompare(b.g.name));
+    html = `<button class="newgroup" onclick="newGroup()">+ New group</button>` + (list.map(({g, k, last}) => {
+      const n = unread[k], tt = typingText(k);
+      const sub = tt ? `<span class="typing">${esc(tt)}</span>` : last && g.joined ? esc(preview(last)) : `${g.members} member${g.members === 1 ? "" : "s"}${g.joined ? "" : " &middot; tap to view"}`;
+      return `<div class="item ${sel === k ? "sel" : ""}" onclick='openChat(["g", ${JSON.stringify(g.name)}])'>
+        ${avatar(g.name, {group: true})}
+        <div class="t"><div class="top"><span class="n">${esc(g.name)}</span><span class="time">${last && g.joined ? hhmm(last.time) : ""}</span></div>
+        <div class="bottom"><span class="s">${sub}</span>${n ? `<span class="unread">${n}</span>` : ""}</div></div></div>`;
+    }).join("") || `<div class="emptylist">${q ? "No match" : "No groups yet"}</div>`);
+  }
+  $("list").innerHTML = html;
+}
+
+// ---------------- chat area ----------------
+function renderHead() {
+  const [kind, name] = target;
+  $("headAv").outerHTML = (kind === "g" ? avatar(name, {group: true}) : avatar(name, {online: (users.find(x => x.name === name) || {}).online})).replace('class="av', 'id="headAv" class="av');
+  if (kind === "u") {
+    const u = users.find(x => x.name === name) || {}, t = typingText("u:" + name);
+    $("headName").textContent = name;
+    $("headSub").innerHTML = t ? `<span class="typing">${t}</span>` : u.online ? "online on " + srvTag(u.node) : esc(lastSeen(u)) + " &middot; messages will wait (store-and-forward)";
+    $("joinBtn").classList.add("hidden"); $("leaveBtn").classList.add("hidden");
+  } else {
+    const g = groups.find(x => x.name === name) || {}, t = typingText("g:" + name);
+    $("headName").textContent = "#" + name;
+    $("headSub").innerHTML = t ? `<span class="typing">${esc(t)}</span>` : `${g.members || 0} members` + (g.joined ? "" : " &middot; you are not a member");
+    $("joinBtn").classList.toggle("hidden", !!g.joined); $("leaveBtn").classList.toggle("hidden", !g.joined);
+  }
+}
+
+function openChat(t, quiet) {
+  target = t; const k = t.join(":"); unread[k] = 0;
+  const joined = t[0] === "u" || (groups.find(g => g.name === t[1]) || {}).joined;
+  if (joined && !loaded.has(k)) { loaded.add(k); post({type:"history", kind: t[0] === "g" ? "group" : "user", target: t[1]}); }
+  $("chathead").classList.remove("hidden"); $("composer").classList.toggle("hidden", !joined);
+  renderHead(); renderLists(); renderMsgs();
+  if (!quiet) $("text").focus();
+}
+
+function tickHtml(s) {      // delivery meter: 1 block = saved on servers, 2 = delivered, 3 (colored) = read
+  if (!s) return "";
+  const lvl = RANK[s], title = {1: "Sent: saved on the servers", 2: "Delivered", 3: "Read"}[lvl];
+  return `<span class="tick s${lvl}" title="${title}"><i></i><i></i><i></i></span>`;
+}
+
+function renderMsgs() {
+  const box = $("msgs");
+  if (!target) {
+    box.innerHTML = `<div class="welcome"><div><div class="big"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+      <h3>Hi ${esc(me || "")}!</h3><div>Pick a chat or a group on the left to start.</div><div style="margin-top:10px">You are connected to ${srvTag(node)}</div></div></div>`;
+    return;
+  }
+  const k = target.join(":"), isGroup = target[0] === "g";
+  const list = Object.values(convs[k] || {}).sort((a, b) => a.id - b.id);
+  if (!list.length) {
+    const g = groups.find(x => x.name === target[1]) || {};
+    box.innerHTML = `<div class="welcome"><div><h3>${isGroup && !g.joined ? "Join #" + esc(target[1]) : "No messages yet"}</h3><div>${isGroup && !g.joined ? "Press Join group to see and send messages." : "Say hi 👋"}</div></div></div><div id="typingRow"></div>`;
+    renderTyping(); return;
+  }
+  const firstView = !viewed.has(k); viewed.add(k);
+  let html = "", prevDay = null, prev = null;
+  for (const m of list) {
+    const day = m.time.slice(0, 10);
+    if (day !== prevDay) { html += `<div class="day"><span>${dayLabel(day)}</span></div>`; prevDay = day; prev = null; }
+    if (m.from === "SYSTEM") { html += `<div class="sys"><span>${esc(m.text)} &middot; ${hhmm(m.time)}</span></div>`; prev = null; continue; }
+    const mine = m.from === me;
+    const cont = prev && prev.from === m.from && (new Date(m.time.replace(" ", "T")) - new Date(prev.time.replace(" ", "T"))) < 5 * 60000;
+    const from = isGroup && !mine && !cont ? `<div class="from" style="color:${colorOf(m.from)}">${esc(m.from)}</div>` : "";
+    const body = m.type === "file"
+      ? `<div class="filecard"><div class="ic">${ICON_FILE}</div><div><div class="fn">${esc(m.filename)}</div><div class="fs">${(m.size / 1024).toFixed(1)} KB${m.saved_to ? " &middot; saved" : ""}</div></div>`
+        + (m.url ? `<a href="${m.url}" title="Download (saved to ${esc(m.saved_to)})">${ICON_DL}</a>` : "") + `</div>`
+      : `<span class="txt">${esc(m.text)}</span>`;
+    const anim = !firstView && !shown.has(m.id) ? "anim" : ""; shown.add(m.id);
+    html += `<div class="row ${mine ? "me" : ""} ${cont ? "cont" : ""} ${anim}"><div class="bubble">${from}${body}<span class="meta">`
+      + (m.offline ? '<span class="late">delivered later</span>' : "")
+      + `<span title="${esc(m.time)}">${hhmm(m.time)}</span>${mine ? tickHtml(m.status) : ""}</span></div></div>`;
+    prev = m;
+  }
+  box.innerHTML = html + '<div id="typingRow"></div>';
+  renderTyping();
+  box.scrollTop = box.scrollHeight;
+  sendReads();
+}
+
+function renderTyping() {
+  const row = $("typingRow"); if (!row || !target) return;
+  const who = typers(target.join(":"));
+  row.innerHTML = who.length ? `<div class="row"><div class="bubble typingb"><i></i><i></i><i></i></div>${target[0] === "g" ? `<span class="typingwho">${esc(who.join(", "))}</span>` : ""}</div>` : "";
+  if (who.length) { const b = $("msgs"); b.scrollTop = b.scrollHeight; }
+}
+
+function sendReads() {        // what is on screen counts as READ -> blue ticks for the sender
+  if (!target || document.visibilityState !== "visible") return;
+  const ids = Object.values(convs[target.join(":")] || {}).filter(m => m.from !== me && m.from !== "SYSTEM" && !readSent.has(m.id)).map(m => m.id);
+  if (ids.length) { ids.forEach(i => readSent.add(i)); post({type:"read", ids}); }
+}
+document.addEventListener("visibilitychange", sendReads);
+
+// ---------------- actions ----------------
+function sendText() {
+  const text = $("text").value.trim();
+  if (!text || !target) return;
+  if (target[0] === "u") post({type:"pm", to: target[1], text}); else post({type:"group_msg", group: target[1], text});
+  $("text").value = ""; $("sendBtn").disabled = true; $("emojis").classList.add("hidden");
+}
+function sendFile(input) {
+  const f = input.files[0]; input.value = "";
+  if (!f || !target) return;
+  if (f.size > 2 * 1024 * 1024) { toast("The file must be 2 MB or smaller."); return; }
+  const r = new FileReader();
+  r.onload = () => {
+    const req = {type:"file", filename: f.name, data: r.result.split(",")[1]};
+    req[target[0] === "g" ? "group" : "to"] = target[1];
+    post(req); toast("Sending " + f.name + " ...", "info");
+  };
+  r.readAsDataURL(f);
+}
+function toggleEmoji(e) {
+  e.stopPropagation();
+  const box = $("emojis");
+  if (!box.children.length) box.innerHTML = EMOJIS.map(x => `<button onclick="addEmoji('${x}')">${x}</button>`).join("");
+  box.classList.toggle("hidden");
+}
+function addEmoji(x) { const t = $("text"); t.value += x; t.focus(); $("sendBtn").disabled = false; }
+document.addEventListener("click", e => { if (!$("emojis").contains(e.target)) $("emojis").classList.add("hidden"); });
+
+function newGroup() {
+  modal("New group", '<div class="field"><label>Group name</label><input id="gname" placeholder="e.g. pdc_project" autocomplete="off"></div><p style="font-size:12.5px">Letters, digits and _ only.</p>',
+    "Create", () => { const n = $("gname").value.trim(); if (!n) return false; post({type:"create_group", group: n}); setTab("groups"); });
+}
+function groupOp(op) {
+  if (!target || target[0] !== "g") return;
+  const g = target[1];
+  if (op === "leave_group") {
+    modal("Leave #" + g + "?", "<p>You will stop getting this group's messages.</p>", "Leave", () => {
+      post({type: op, group: g}); loaded.delete("g:" + g); delete convs["g:" + g];
+    });
+  } else post({type: op, group: g});
+}
+function logout() { modal("Log out?", "<p>You will show as offline to everyone. Messages sent to you will wait until you log in again.</p>", "Log out", () => { post({type:"logout"}); }); }
+</script>
+</body></html>

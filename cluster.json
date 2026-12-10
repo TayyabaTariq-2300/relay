@@ -1,0 +1,9 @@
+{
+  "_help": "One entry per server. To run on several computers, change 'host' to that computer's IP address.",
+  "nodes": {
+    "S1": {"host": "127.0.0.1", "chat_port": 5001, "rmi_port": 6001},
+    "S2": {"host": "127.0.0.1", "chat_port": 5002, "rmi_port": 6002},
+    "S3": {"host": "127.0.0.1", "chat_port": 5003, "rmi_port": 6003}
+  },
+  "monitor_port": 8080
+}

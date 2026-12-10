@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>PDC Chat - Distributed Network Dashboard</title>
+<style>
+  :root { --bg:#070b16; --panel:#0e1426; --panel2:#141c33; --line:#1f2947; --text:#e6e9f5; --muted:#8590b3;
+          --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --S1:#3b82f6; --S2:#a855f7; --S3:#14b8a6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
+         background-image:radial-gradient(circle at 15% -10%,rgba(99,102,241,.18),transparent 40%),radial-gradient(circle at 100% 0%,rgba(20,184,166,.10),transparent 35%); background-attachment:fixed; }
+  header { display:flex; align-items:center; gap:16px; padding:18px 26px; }
+  .logo { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(135deg,#6366f1,#8b5cf6); box-shadow:0 6px 20px rgba(99,102,241,.4); }
+  header h1 { font-size:19px; margin:0; font-weight:700; letter-spacing:-.01em; }
+  header .sub { color:var(--muted); font-size:12.5px; }
+  .live { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; background:var(--panel); border:1px solid var(--line); padding:7px 14px; border-radius:20px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--bad); }
+  .dot.on { background:var(--ok); box-shadow:0 0 0 4px rgba(34,197,94,.18); animation:breath 2s infinite; }
+  @keyframes breath { 50% { box-shadow:0 0 0 7px rgba(34,197,94,.05); } }
+  main { padding:4px 26px 26px; display:grid; gap:16px; }
+  .kpis { display:grid; grid-template-columns:repeat(7,1fr); gap:12px; }
+  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 16px; }
+  .kpi .n { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  .kpi .l { color:var(--muted); font-size:12px; font-weight:600; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px 16px; min-width:0; }
+  .panel h2 { font-size:11.5px; margin:0 0 10px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.07em; display:flex; justify-content:space-between; align-items:center; }
+  .top { display:grid; grid-template-columns:1.45fr 1fr; gap:16px; }
+  #topo { width:100%; height:400px; display:block; }
+  .legend { display:flex; gap:14px; font-size:11.5px; color:var(--muted); text-transform:none; letter-spacing:0; font-weight:500; }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+  #feed { height:400px; overflow-y:auto; font-size:12.5px; }
+  .ev { display:grid; grid-template-columns:54px 30px 1fr; gap:8px; padding:6px 4px; border-bottom:1px solid #172038; }
+  .ev.anim { animation:in .25s ease-out; }
+  @keyframes in { from { opacity:0; transform:translateX(-6px); } to { opacity:1; transform:none; } }
+  .ev .tm { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .ev .nd { font-weight:800; color:var(--c); }
+  .ev .k { font-size:10px; font-weight:800; padding:1px 6px; border-radius:6px; margin-right:6px; background:color-mix(in srgb, var(--kc) 18%, transparent); color:var(--kc); }
+  .ev .th { color:var(--muted); font-size:11px; }
+  .servers { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .server { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; position:relative; overflow:hidden; transition:.3s; }
+  .server::before { content:""; position:absolute; left:0; top:0; right:0; height:3px; background:var(--c); }
+  .server.DEAD { border-color:rgba(239,68,68,.6); background:linear-gradient(180deg,rgba(239,68,68,.08),var(--panel)); }
+  .server.DEAD::before { background:var(--bad); }
+  .shead { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .shead .name { font-size:20px; font-weight:800; color:var(--c); }
+  .badge { font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:20px; letter-spacing:.05em; }
+  .b-ALIVE { background:rgba(34,197,94,.14); color:var(--ok); } .b-DEAD { background:rgba(239,68,68,.16); color:var(--bad); }
+  .b-SUSPECT { background:rgba(245,158,11,.16); color:var(--warn); } .b-UNKNOWN { background:var(--panel2); color:var(--muted); }
+  .shead .addr { margin-left:auto; color:var(--muted); font-size:12px; font-family:Consolas,monospace; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+  .stat { background:var(--panel2); border-radius:10px; padding:8px 10px; }
+  .stat .v { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; } .stat .l { font-size:11px; color:var(--muted); }
+  .kv { display:grid; grid-template-columns:96px 1fr; gap:6px 10px; font-size:12.5px; }
+  .kv > span:nth-child(odd) { color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chip { font-size:11.5px; font-weight:600; padding:1px 8px; border-radius:20px; background:var(--panel2); border:1px solid var(--line); }
+  .chip.ok { color:var(--ok); } .chip.bad { color:var(--bad); border-color:rgba(239,68,68,.4); } .chip.warn { color:var(--warn); }
+  .sync-ok { color:var(--ok); font-weight:600; } .sync-bad { color:var(--warn); font-weight:600; }
+  .deadmsg { color:var(--bad); font-weight:700; font-size:12.5px; margin:-4px 0 10px; }
+  .bottom { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .trow { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid #172038; align-items:center; }
+  .trow:last-child { border-bottom:0; }
+  .muted { color:var(--muted); } .empty { color:var(--muted); font-style:italic; padding:6px 0; }
+  .srv { font-size:11px; font-weight:800; padding:1px 8px; border-radius:20px; color:#fff; background:var(--c); }
+  .uav { width:24px; height:24px; border-radius:50%; display:inline-grid; place-items:center; font-size:11px; font-weight:700; color:#fff; margin-right:8px; vertical-align:middle; }
+  @media (max-width:1200px) { .kpis { grid-template-columns:repeat(4,1fr); } .top, .servers, .bottom { grid-template-columns:1fr; } }
+  /* svg */
+  .ring-pulse { animation:ring 2s ease-out infinite; transform-box:fill-box; transform-origin:center; }
+  @keyframes ring { 0% { opacity:.55; transform:scale(1); } 100% { opacity:0; transform:scale(1.45); } }
+  .dead-blink { animation:blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity:.35; } }
+</style></head>
+<body>
+<header>
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/></svg></div>
+  <div><h1>Distributed Network Dashboard</h1>
+  <div class="sub">PDC Chat &middot; 3 servers &middot; RMI heartbeats every 1 s &middot; primary-backup replication &middot; load balancing</div></div>
+  <div class="live"><span class="dot" id="dot"></span><span id="conn">connecting...</span></div>
+</header>
+<main>
+  <div class="kpis">
+    <div class="kpi"><div class="n" id="k-alive">-</div><div class="l">Servers alive</div></div>
+    <div class="kpi"><div class="n" id="k-users">0</div><div class="l">Users online</div></div>
+    <div class="kpi"><div class="n" id="k-groups">0</div><div class="l">Groups</div></div>
+    <div class="kpi"><div class="n" id="k-msgs">0</div><div class="l">Messages stored</div></div>
+    <div class="kpi"><div class="n" id="k-rate">0.0</div><div class="l">Messages / second</div></div>
+    <div class="kpi"><div class="n" id="k-repl">-</div><div class="l">Replication</div></div>
+    <div class="kpi"><div class="n" id="k-wait">0</div><div class="l">Waiting (offline)</div></div>
+  </div>
+
+  <div class="top">
+    <div class="panel"><h2>Live network map
+      <span class="legend"><span><i style="background:#60a5fa"></i>message copy</span><span><i style="background:#67e8f9"></i>receipt</span><span><i style="background:#4ade80"></i>recovery</span><span><i style="background:#fbbf24"></i>load balancer</span><span><i style="background:rgba(255,255,255,.5)"></i>heartbeat</span></span></h2>
+      <svg id="topo" viewBox="0 0 640 400"><g id="links"></g><g id="packets"></g><g id="nodes"></g></svg>
+    </div>
+    <div class="panel"><h2>Live events (all servers)</h2><div id="feed"></div></div>
+  </div>
+
+  <div class="servers" id="servers"></div>
+
+  <div class="bottom">
+    <div class="panel"><h2>Routing table &middot; user &rarr; server</h2><div id="routing"></div></div>
+    <div class="panel"><h2>Groups</h2><div id="groups"></div></div>
+    <div class="panel"><h2>Offline queue &middot; store-and-forward</h2><div id="waiting"></div></div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const COLORS = {S1:"#3b82f6", S2:"#a855f7", S3:"#14b8a6"};
+const colorOfNode = n => COLORS[n] || "#94a3b8";
+const GR = ["#f97316","#ec4899","#06b6d4","#10b981","#f59e0b","#8b5cf6","#ef4444","#22c55e"];
+const ucolor = n => GR[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % GR.length];
+const KIND = {pm:"#60a5fa", group:"#c084fc", file:"#22d3ee", login:"#4ade80", conn:"#4ade80", health:"#4ade80", logout:"#fbbf24",
+              warn:"#fbbf24", offline:"#fb923c", dead:"#f87171", error:"#f87171", recovery:"#4ade80", receipt:"#67e8f9",
+              balance:"#fbbf24", route:"#93c5fd", rmi:"#94a3b8", info:"#94a3b8"};
+
+let names = ["S1", "S2", "S3"], cluster = {}, pos = {};
+let prevMsgs = {}, prevTime = null, rate = {};
+
+// ---------------- network map geometry ----------------
+function layout() {
+  const cx = 320, cy = 215, R = 150;
+  names.forEach((n, i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / names.length + (names.length === 3 ? Math.PI : 0);
+    pos[n] = [cx + R * Math.cos(a) * 1.25, cy + R * Math.sin(a) * 0.95];
+  });
+  if (names.length === 3) { pos[names[0]] = [150, 285]; pos[names[1]] = [320, 125]; pos[names[2]] = [490, 285]; }
+}
+layout();
+
+function linkState(a, b) {
+  const A = cluster[a], B = cluster[b];
+  if (!A || !B || !A.data || !B.data) return "unknown";
+  if (A.status === "DEAD" || B.status === "DEAD") return "dead";
+  const ab = (A.data.peers[b] || {}).status, ba = (B.data.peers[a] || {}).status;
+  if (ab === "DEAD" || ba === "DEAD") return "dead";
+  return ab === "ALIVE" && ba === "ALIVE" ? "ok" : "warn";
+}
+
+function drawMap() {
+  let L = "";
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    const a = names[i], b = names[j], [x1, y1] = pos[a], [x2, y2] = pos[b], st = linkState(a, b);
+    const col = st === "ok" ? "rgba(148,163,184,.35)" : st === "dead" ? "rgba(239,68,68,.55)" : "rgba(245,158,11,.5)";
+    L += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${st === "ok" ? 2 : 2.5}" ${st === "ok" ? "" : 'stroke-dasharray="7 7"'}/>`;
+    if (st === "dead") L += `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 8}" text-anchor="middle" font-size="11" font-weight="700" fill="#f87171">no heartbeat</text>`;
+  }
+  $("links").innerHTML = L;
+
+  let N = "";
+  const cx = 320, cy = 215;
+  names.forEach(n => {
+    const s = cluster[n] || {status: "UNKNOWN"}, d = s.data, [x, y] = pos[n], c = colorOfNode(n);
+    const dead = s.status === "DEAD", sus = s.status === "SUSPECT";
+    const stroke = dead ? "#ef4444" : sus ? "#f59e0b" : c;
+    // users around the server (load balancing made visible)
+    const us = d && !dead ? Object.keys(d.local_users) : [];
+    let dx = x - cx, dy = y - cy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const base = Math.atan2(dy, dx), spread = Math.min(2.4, 0.8 * Math.max(us.length - 1, 0));
+    us.forEach((u, i) => {
+      const a = base + (us.length > 1 ? -spread / 2 + spread * i / (us.length - 1) : 0);
+      const ux = x + Math.cos(a) * 84, uy = y + Math.sin(a) * 84;
+      N += `<line x1="${x}" y1="${y}" x2="${ux}" y2="${uy}" stroke="${c}" stroke-opacity=".35" stroke-width="1.5"/>
+        <circle cx="${ux}" cy="${uy}" r="14" fill="${ucolor(u)}" stroke="#0e1426" stroke-width="2"/>
+        <text x="${ux}" y="${uy + 4.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${esc(u[0].toUpperCase())}</text>
+        <text x="${ux}" y="${uy + 28}" text-anchor="middle" font-size="10.5" fill="#cbd5e1">${esc(u)}</text>`;
+    });
+    if (!dead && d) N += `<circle class="ring-pulse" cx="${x}" cy="${y}" r="46" fill="none" stroke="${c}" stroke-width="2"/>`;
+    N += `<circle cx="${x}" cy="${y}" r="46" fill="${dead ? "#2a0f16" : "#111a33"}" stroke="${stroke}" stroke-width="3" ${dead ? 'class="dead-blink"' : ""}/>
+      <text x="${x}" y="${y - 4}" text-anchor="middle" font-size="20" font-weight="800" fill="${dead ? "#f87171" : c}">${n}</text>
+      <text x="${x}" y="${y + 15}" text-anchor="middle" font-size="11" font-weight="700" fill="${dead ? "#f87171" : sus ? "#fbbf24" : "#94a3b8"}">${dead ? "DEAD" : sus ? "MISSED " + s.missed : d ? us.length + " user" + (us.length === 1 ? "" : "s") : "offline"}</text>`;
+    if (d) N += `<text x="${x}" y="${y + 64}" text-anchor="middle" font-size="11" fill="#8590b3">${d.messages} msgs &middot; clock ${d.clock}</text>`;
+  });
+  $("nodes").innerHTML = N;
+}
+
+// ---------------- animated packets ----------------
+let packets = [];
+function send(from, to, color, r = 5, dur = 700) {
+  if (!pos[from] || !pos[to] || from === to) return;
+  packets.push({from, to, color, r, dur, t0: performance.now()});
+  if (packets.length > 300) packets.splice(0, packets.length - 300);
+}
+function frame(now) {
+  let h = "";
+  packets = packets.filter(p => now - p.t0 < p.dur);
+  for (const p of packets) {
+    const k = (now - p.t0) / p.dur, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const [x1, y1] = pos[p.from], [x2, y2] = pos[p.to];
+    const x = x1 + (x2 - x1) * e, y = y1 + (y2 - y1) * e;
+    h += `<circle cx="${x}" cy="${y}" r="${p.r}" fill="${p.color}" opacity="${p.r < 4 ? .55 : .95}"/>`;
+    if (p.r >= 4) h += `<circle cx="${x}" cy="${y}" r="${p.r * 2.2}" fill="${p.color}" opacity=".18"/>`;
+  }
+  $("packets").innerHTML = h;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setInterval(() => {      // heartbeats: every server pings every other live server each second
+  for (const a of names) for (const b of names)
+    if (a !== b && linkState(a, b) === "ok") setTimeout(() => send(a, b, "rgba(255,255,255,.75)", 2.5, 900), Math.random() * 400);
+}, 1000);
+const alivePeers = n => names.filter(m => m !== n && cluster[m] && cluster[m].status !== "DEAD");
+
+function animateEvent(ev) {
+  const n = ev.node;
+  if (["pm", "group", "file"].includes(ev.kind)) alivePeers(n).forEach(m => send(n, m, KIND[ev.kind], 6, 750));
+  else if (ev.kind === "receipt") alivePeers(n).forEach(m => send(n, m, KIND.receipt, 3.5, 650));
+  else if (ev.kind === "recovery") { const f = (ev.text.match(/from ([S\d, ]+)/) || [])[1]; (f ? f.split(/,\s*/) : alivePeers(n)).forEach(m => { for (let i = 0; i < 4; i++) setTimeout(() => send(m.trim(), n, KIND.recovery, 6, 800), i * 140); }); }
+  else if (ev.kind === "balance") { const t = (ev.text.match(/sent to (S\d+)/) || [])[1]; if (t) send(n, t, KIND.balance, 6, 800); }
+}
+
+// ---------------- live data ----------------
+const es = new EventSource("/events");
+es.onopen = () => { $("dot").classList.add("on"); $("conn").textContent = "live"; };
+es.onerror = () => { $("dot").classList.remove("on"); $("conn").textContent = "monitor offline - retrying"; };
+es.addEventListener("config", e => { names = JSON.parse(e.data).nodes; layout(); });
+
+let backlog = true; setTimeout(() => backlog = false, 1500);
+es.addEventListener("log", e => {
+  const ev = JSON.parse(e.data), feed = $("feed"), d = document.createElement("div"), kc = KIND[ev.kind] || "#94a3b8";
+  d.className = backlog ? "ev" : "ev anim";
+  d.innerHTML = `<span class="tm">${esc(ev.time.slice(11))}</span><span class="nd" style="--c:${colorOfNode(ev.node)}">${esc(ev.node)}</span>`
+    + `<span><span class="k" style="--kc:${kc}">${esc(ev.kind.toUpperCase())}</span>${esc(ev.text)} <span class="th">&middot; ${esc(ev.thread)}</span></span>`;
+  feed.prepend(d);
+  while (feed.children.length > 400) feed.lastChild.remove();
+  if (!backlog) animateEvent(ev);
+});
+
+function rows(el, items, empty) {
+  el.innerHTML = items.length ? items.map(([a, b]) => `<div class="trow"><span>${a}</span><span class="muted">${b}</span></div>`).join("") : `<div class="empty">${empty}</div>`;
+}
+const fmtUp = s => s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : Math.floor(s / 3600) + "h " + Math.floor(s % 3600 / 60) + "m";
+const srvTag = n => `<span class="srv" style="--c:${colorOfNode(n)}">${esc(n)}</span>`;
+
+es.addEventListener("cluster", e => {
+  cluster = JSON.parse(e.data);
+  const now = Date.now(), alive = names.filter(n => cluster[n] && cluster[n].data && cluster[n].status !== "DEAD");
+  const maxMsgs = Math.max(0, ...alive.map(n => cluster[n].data.messages));
+  let routing = {}, waiting = {};
+  alive.forEach(n => { Object.assign(routing, cluster[n].data.routing); Object.assign(waiting, cluster[n].data.waiting); });
+  const src = alive.length ? cluster[alive[0]].data : null;
+  $("k-alive").innerHTML = `${alive.length}<span class="muted" style="font-size:16px"> / ${names.length}</span>`;
+  $("k-users").textContent = Object.keys(routing).length;
+  $("k-groups").textContent = src ? Object.keys(src.groups).length : 0;
+  $("k-msgs").textContent = maxMsgs;
+  $("k-wait").textContent = Object.values(waiting).reduce((a, b) => a + b, 0);
+  const behind = alive.filter(n => cluster[n].data.messages < maxMsgs);
+  $("k-repl").innerHTML = !alive.length ? "-" : behind.length ? '<span class="sync-bad">syncing</span>' : '<span class="sync-ok">in sync</span>';
+  let total = 0;
+  names.forEach(n => {
+    const s = cluster[n]; if (!s || !s.data) return;
+    const c = s.data.stats.messages || 0;
+    if (prevTime && prevMsgs[n] !== undefined && s.status !== "DEAD") rate[n] = Math.max(0, (c - prevMsgs[n]) / ((now - prevTime) / 1000));
+    if (s.status === "DEAD") rate[n] = 0;
+    prevMsgs[n] = c; total += rate[n] || 0;
+  });
+  prevTime = now; $("k-rate").textContent = total.toFixed(1);
+  drawMap();
+
+  $("servers").innerHTML = names.map(n => {
+    const s = cluster[n] || {status: "UNKNOWN"}, d = s.data, st = s.status;
+    let body;
+    if (!d) body = `<div class="empty">Never reached. Is it running?  <code>python server.py ${n}</code></div>`;
+    else {
+      const users = Object.keys(d.local_users), lag = maxMsgs - d.messages;
+      const peers = Object.entries(d.peers).map(([p, v]) => `<span class="chip ${v.status === "ALIVE" ? "ok" : v.status === "DEAD" ? "bad" : "warn"}">${p} ${v.status === "ALIVE" ? "&#10003;" : v.status === "DEAD" ? "&#10007; dead" : "missed " + v.missed}</span>`).join("");
+      const threads = Object.entries(d.threads.by_kind).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(" · ");
+      body = (st === "DEAD" ? `<div class="deadmsg">Not responding (${s.missed} missed checks). Showing last known state.</div>` : "")
+        + `<div class="stats"><div class="stat"><div class="v">${users.length}</div><div class="l">users here</div></div>
+             <div class="stat"><div class="v">${d.messages}</div><div class="l">messages stored</div></div>
+             <div class="stat"><div class="v">${(rate[n] || 0).toFixed(1)}</div><div class="l">msg / s</div></div></div>
+        <div class="kv">
+          <span>Users</span><span>${users.length ? users.map(esc).join(", ") : '<span class="muted">none</span>'}</span>
+          <span>Replication</span><span>${st === "DEAD" ? "-" : lag > 0 ? `<span class="sync-bad">behind by ${lag}</span>` : '<span class="sync-ok">&#10003; in sync</span>'} <span class="muted">· ${d.stats.replicated_out || 0} out · ${d.stats.replicated_in || 0} in</span></span>
+          <span>Heartbeats</span><span class="chips">${peers}</span>
+          <span>Lamport clock</span><span>${d.clock}</span>
+          <span>Presence</span><span>${d.stats.typing_events || 0} typing events (pub-sub)</span>
+          <span>Threads</span><span>${d.threads.total} <span class="muted">· ${esc(threads)}</span></span>
+          <span>Uptime</span><span>${fmtUp(d.uptime)}</span>
+        </div>`;
+    }
+    return `<div class="server ${st}" style="--c:${colorOfNode(n)}"><div class="shead"><span class="name">${n}</span><span class="badge b-${st}">${st}</span><span class="addr">${d ? esc(d.chat) : ""}</span></div>${body}</div>`;
+  }).join("");
+
+  rows($("routing"), Object.entries(routing).sort().map(([u, n]) => [`<span class="uav" style="background:${ucolor(u)}">${esc(u[0].toUpperCase())}</span>${esc(u)}`, srvTag(n)]), "nobody online");
+  rows($("groups"), src ? Object.entries(src.groups).map(([g, m]) => ["#" + esc(g), esc(m.join(", "))]) : [], "no groups yet");
+  rows($("waiting"), Object.entries(waiting).map(([u, k]) => [esc(u), `${k} message${k === 1 ? "" : "s"} waiting`]), "empty: everything delivered");
+});
+</script>
+</body></html>
