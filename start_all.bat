@@ -21,7 +21,7 @@ echo ============================================================
 echo  Everything started. Dashboard: http://localhost:8080
 echo.
 echo  To chat from a SECOND laptop, run join_other_laptop.bat there
-echo  and type this laptop's IP address (one of these):
-ipconfig | findstr /c:"IPv4"
+echo  and type this laptop's IP address:
+powershell -NoProfile -Command "Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -notmatch 'VMware|VirtualBox|vEthernet|Loopback' -and $_.IPAddress -notlike '169.254.*' -and $_.IPAddress -notlike '127.*' } | ForEach-Object { '     ' + $_.IPAddress + '   (' + $_.InterfaceAlias + ')' }"
 echo ============================================================
 pause
