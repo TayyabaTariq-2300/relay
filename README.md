@@ -49,6 +49,8 @@ Start the servers first. Then register a user in each chat window, for example a
 
 **Adding more clients at any time:** open a new terminal and run `python client.py` again. Each run is one more user. The load balancer puts the new user on the least busy server.
 
+**Many users at once (load demo):** double-click `add_users.bat`, or run `python bots.py 20 --chat`. 20 simulated users log in through the load balancer and chat in group `lobby`. Ctrl+C in that window logs them all out.
+
 ---
 
 ## 3. How to run on two laptops
@@ -111,6 +113,7 @@ A user registered on one laptop can log in on the other with the same password, 
 | `protocol.py` | Shared code: sending and reading one JSON message per line over TCP. |
 | `cluster.json` | The address and ports of every server. |
 | `start_all.bat` / `stop_all.bat` | Start or stop the whole demo on one computer. |
+| `bots.py` / `add_users.bat` | Start many simulated users at once (e.g. 20) to show load; they chat in group `lobby` and answer private messages. |
 | `join_other_laptop.bat` | Run on the second laptop: asks for the server laptop's IP and starts clients. |
 | `open_firewall.bat` | Run once as administrator on the server laptop, so the other laptop can connect. |
 | `test_multi_client.py` | Automatic test with many clients at the same time. |

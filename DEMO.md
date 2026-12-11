@@ -14,6 +14,7 @@
 | 1 | Double-click `start_all.bat` | Dashboard: 3 green servers with heartbeat pulses between them | "Three separate server processes. They check each other over RMI every second." |
 | 2 | Register **ali**, **sara**, **ahmed** in the 3 chat windows | Each user lands on a different server (S1, S2, S3) | "Load balancing: each new client goes to the least busy server." |
 | 3 | Run `python client.py` once more and register **zara** | A 4th window opens; zara appears on the map | "Any number of clients can join at any time." |
+| 3b | Double-click `add_users.bat`, type 20 | 20 more users appear in the chat list and around all 3 servers on the map; join group `lobby` to see them chat; thread and connection counts rise | "Many clients at the same time. Each one has its own connection and threads, and the load balancer spreads them." |
 | 4 | ali sends sara a message | A packet moves S1 to S2 on the map; ali's meter goes 1, 2, then 3 orange blocks when sara opens it | "Message routing and replication. Saved, delivered, read." |
 | 5 | sara starts typing | "typing..." in ali's window | "Typing events go only to the server where ali is (publish-subscribe)." |
 | 6 | Create group **pdc**, everyone joins, send a message and a small file | Arrives on all 3 servers at once | "Group broadcast with a thread pool, in parallel." |
