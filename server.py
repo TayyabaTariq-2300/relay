@@ -386,7 +386,8 @@ class ChatNode:
         with self.peers_lock:
             st = self.peers[pid]
             before, old_boot = st["status"], st["boot_id"]
-            st.update(status="ALIVE", missed=0, info=info, boot_id=info["boot_id"])
+            st.update(status="ALIVE", missed=0, info=info, boot_id=info["boot_id"],
+                      info_time=time.time())
         restarted = old_boot is not None and old_boot != info["boot_id"]
         if before == "DEAD" or restarted:
             self.log(f"{pid} is ALIVE again -> syncing with it", "recovery")
@@ -740,7 +741,11 @@ class ChatNode:
             for p in self.peer_ids:
                 st = self.peers[p]
                 if st["status"] == "ALIVE":
-                    self.recent_assign[p] = [t for t in self.recent_assign[p] if nowt - t < 3]
+                    # Count only clients we sent there AFTER its last heartbeat:
+                    # older ones are already inside "connections" (no double count).
+                    seen = st.get("info_time", 0) - 0.3
+                    self.recent_assign[p] = [t for t in self.recent_assign[p]
+                                             if nowt - t < 3 and t > seen]
                     load = st["info"].get("connections", 0) + len(self.recent_assign[p])
                     loads.append((load, sorted(self.cluster["nodes"]).index(p) + 1, p))
             best = min(loads)
