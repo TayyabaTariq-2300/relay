@@ -5,7 +5,7 @@
 1. Run `stop_all.bat`, so no old program is holding the ports.
 2. Optional: delete the `data` folder to start with no old users and messages.
 3. Put the dashboard (http://localhost:8080) on the projector. Put 3 chat windows side by side.
-4. **Multi-computer demo:** put the real IP addresses in `cluster.json` on every laptop, and allow ports 5001-5003 and 6001-6003 in the firewall. Run one server on each laptop (see README section 3).
+4. **Two-laptop demo:** laptop A runs `start_all.bat` (first time: `open_firewall.bat` as administrator). Laptop B runs `join_other_laptop.bat` and types laptop A's IP. See README section 3.
 
 ## Steps
 
@@ -26,7 +26,7 @@
 ## Questions you may get
 
 - **Why 3 servers?** It is the smallest number where one can fail and two are still left to copy messages to each other. A majority (2 of 3) stays alive.
-- **Can we add servers?** Yes. Add S4 to `cluster.json` on every computer, restart the servers, then run `python server.py S4`.
+- **Can we add servers?** Yes. Add S4 to `cluster.json` on both laptops, restart the servers, then run `python server.py S4`.
 - **Where is the chat history?** In `data/S1/history.jsonl`, `data/S2/history.jsonl` and `data/S3/history.jsonl`. All three are the same.
 - **What if two users send at the same moment?** Each server takes a lock before it changes shared data. Lamport clock ids put all messages in one order.
 - **Why does the screen never freeze?** Network reading and writing run on their own threads in `client.py`, not in the window.

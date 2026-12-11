@@ -16,3 +16,12 @@ timeout /t 1 /nobreak >nul
 start "Client 2" cmd /k python client.py
 timeout /t 1 /nobreak >nul
 start "Client 3" cmd /k python client.py
+echo.
+echo ============================================================
+echo  Everything started. Dashboard: http://localhost:8080
+echo.
+echo  To chat from a SECOND laptop, run join_other_laptop.bat there
+echo  and type this laptop's IP address (one of these):
+ipconfig | findstr /c:"IPv4"
+echo ============================================================
+pause

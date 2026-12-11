@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import Pyro5.api
 
-from protocol import setup_console
+from protocol import setup_console, load_cluster
 
 MISSED_LIMIT = 3
 
@@ -190,9 +190,10 @@ def main():
     parser = argparse.ArgumentParser(description="Live network dashboard")
     parser.add_argument("--cluster", default="cluster.json")
     parser.add_argument("--port", type=int, default=None)
+    parser.add_argument("--server", default=None,
+                        help="IP of the laptop running the servers (when this is another laptop)")
     args = parser.parse_args()
-    with open(args.cluster, "r", encoding="utf-8") as f:
-        cluster = json.load(f)
+    cluster = load_cluster(args.cluster, args.server)
     Monitor(cluster).start(args.port or cluster.get("monitor_port", 8080))
 
 

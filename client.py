@@ -33,7 +33,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from protocol import send_json, read_json, setup_console, MAX_FILE_BYTES
+from protocol import send_json, read_json, setup_console, load_cluster, MAX_FILE_BYTES
 
 
 class ChatClient:
@@ -88,7 +88,9 @@ class ChatClient:
                 return sock, reader, sid, f"{sid} (chosen by the load balancer)"
             sock.close()          # the load balancer sent us to a less busy server
             try:
-                sock = socket.create_connection((answer["host"], answer["port"]), timeout=2)
+                # use OUR address for that server (from cluster.json / --server)
+                cfg2 = dict(self.servers).get(answer["node"], {"host": answer["host"], "chat_port": answer["port"]})
+                sock = socket.create_connection((cfg2["host"], cfg2["chat_port"]), timeout=2)
                 sock.settimeout(None)
                 return (sock, sock.makefile("r", encoding="utf-8"), answer["node"],
                         f"{answer['node']} (load balancer: {sid} sent us there)")
@@ -306,9 +308,10 @@ def main():
     parser.add_argument("--cluster", default="cluster.json")
     parser.add_argument("--port", type=int, default=0, help="local port for the window (0 = any free)")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--server", default=None,
+                        help="IP of the laptop running the servers (when this is another laptop)")
     args = parser.parse_args()
-    with open(args.cluster, "r", encoding="utf-8") as f:
-        cluster = json.load(f)
+    cluster = load_cluster(args.cluster, args.server)
     client = ChatClient(cluster)
     client.start()
     client.serve(args.port, not args.no_browser)

@@ -301,7 +301,8 @@ class ChatNode:
     # ------------------------------------------------------------------
     def start(self):
         try:
-            daemon = Pyro5.api.Daemon(host=self.cfg["host"], port=self.cfg["rmi_port"])
+            # 0.0.0.0 = listen on every network card, so other laptops can reach us too
+            daemon = Pyro5.api.Daemon(host="0.0.0.0", port=self.cfg["rmi_port"])
         except OSError:
             sys.exit(f"ERROR: RMI port {self.cfg['rmi_port']} is already in use. "
                      f"Is server {self.id} already running?")

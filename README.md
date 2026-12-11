@@ -51,16 +51,25 @@ Start the servers first. Then register a user in each chat window, for example a
 
 ---
 
-## 3. How to run on several computers
+## 3. How to run on two laptops
 
-1. Connect all computers to the same Wi-Fi or LAN.
-2. Find the IP address of each server computer with `ipconfig`.
-3. In `cluster.json`, change `host` of S1, S2 and S3 to those IP addresses. Put the same `cluster.json` on every computer.
-4. Allow ports 5001-5003 (chat) and 6001-6003 (RMI) through Windows Firewall on the server computers.
-5. On computer A run `python server.py S1`, on B `python server.py S2`, on C `python server.py S3`.
-6. On any computer run `python client.py` (as many as you like) and `python monitor.py`.
+`cluster.json` stays the same on both laptops. Laptop A runs the 3 servers; laptop B only runs clients.
 
-**Adding a 4th server:** add `"S4": {"host": "...", "chat_port": 5004, "rmi_port": 6004}` to `cluster.json` on every computer, restart the servers, then run `python server.py S4`.
+**Laptop A (servers):**
+
+1. Connect both laptops to the same Wi-Fi (a phone hotspot is safest; university Wi-Fi often blocks this).
+2. First time only: right-click `open_firewall.bat` -> **Run as administrator**.
+3. Double-click `start_all.bat`. At the end it prints this laptop's IP address, for example `IPv4 Address: 192.168.43.20`.
+
+**Laptop B (clients):**
+
+1. Double-click `join_other_laptop.bat`.
+2. Type laptop A's IP address. It checks the connection, then opens the dashboard and 2 chat windows.
+3. More users: `python client.py --server 192.168.43.20` (use laptop A's IP).
+
+A user registered on one laptop can log in on the other with the same password, because every server has every account.
+
+**Adding a 4th server:** add `"S4": {"host": "127.0.0.1", "chat_port": 5004, "rmi_port": 6004}` to `cluster.json` on both laptops, restart the servers, then run `python server.py S4` on laptop A.
 
 ---
 
@@ -102,6 +111,8 @@ Start the servers first. Then register a user in each chat window, for example a
 | `protocol.py` | Shared code: sending and reading one JSON message per line over TCP. |
 | `cluster.json` | The address and ports of every server. |
 | `start_all.bat` / `stop_all.bat` | Start or stop the whole demo on one computer. |
+| `join_other_laptop.bat` | Run on the second laptop: asks for the server laptop's IP and starts clients. |
+| `open_firewall.bat` | Run once as administrator on the server laptop, so the other laptop can connect. |
 | `test_multi_client.py` | Automatic test with many clients at the same time. |
 | `screenshots/` | Pictures of the running system. |
 

@@ -25,6 +25,18 @@ def send_json(sock, lock, obj):
         sock.sendall(data)
 
 
+def load_cluster(path, server_ip=None):
+    """Read cluster.json. If server_ip is given (we run on ANOTHER laptop),
+    every server written as 127.0.0.1 / localhost is reached at server_ip."""
+    with open(path, "r", encoding="utf-8") as f:
+        cluster = json.load(f)
+    if server_ip:
+        for cfg in cluster["nodes"].values():
+            if cfg["host"] in ("127.0.0.1", "localhost"):
+                cfg["host"] = server_ip
+    return cluster
+
+
 def setup_console():
     """Windows console fixes:
     1. print ✓ and other symbols without crashing;
