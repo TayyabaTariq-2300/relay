@@ -85,7 +85,7 @@ class ChatClient:
                 continue
             if answer["node"] == sid:
                 sock.settimeout(None)
-                return sock, reader, sid, f"{sid} (chosen by the load balancer)"
+                return sock, reader, sid, f"{sid} at {cfg['host']} (chosen by the load balancer)"
             sock.close()          # the load balancer sent us to a less busy server
             try:
                 # use OUR address for that server (from cluster.json / --server)
@@ -93,7 +93,7 @@ class ChatClient:
                 sock = socket.create_connection((cfg2["host"], cfg2["chat_port"]), timeout=2)
                 sock.settimeout(None)
                 return (sock, sock.makefile("r", encoding="utf-8"), answer["node"],
-                        f"{answer['node']} (load balancer: {sid} sent us there)")
+                        f"{answer['node']} at {cfg2['host']} (load balancer: {sid} sent us there)")
             except OSError:
                 continue
         return None

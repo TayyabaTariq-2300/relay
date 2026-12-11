@@ -1094,7 +1094,14 @@ def main():
     cluster = load_cluster(args.cluster)
     if args.node not in cluster["nodes"]:
         sys.exit(f"Unknown server {args.node}. Choose from: {', '.join(cluster['nodes'])}")
-    ChatNode(args.node, cluster, args.data).start()
+    try:
+        ChatNode(args.node, cluster, args.data).start()
+    finally:
+        # Stop the WHOLE process (all threads). Without this, threads that still
+        # serve clients keep it half-alive: it answers heartbeats over RMI but
+        # accepts no new clients.
+        print("Server stopped.", flush=True)
+        os._exit(0)
 
 
 if __name__ == "__main__":
